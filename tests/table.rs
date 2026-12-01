@@ -5,16 +5,21 @@ use sn46_types::ids::Provider;
 use sn46_wire::clean::{CleanConfig, Cleaner};
 use sn46_wire::rewrite::{Rewrite, RewriteConfig};
 
-/// The provider check of 30 Nov (`campaigns/providers-20261130/provider-check/results.jsonl`,
-/// no secrets in it), copied here so the test reads the same bytes in every checkout.
-const RECORD: &str = include_str!("provider-check-20261130.jsonl");
+/// The provider checks the table was filled from (`results.jsonl`, no secrets in them), copied
+/// here so the test reads the same bytes in every checkout; the newest first. 30 Nov:
+/// `campaigns/providers-20261130/`; 1 Dec (DeepInfra, Cheaper Inference, Surplus):
+/// `campaigns/v2-phala-20261201/provider-check-2/`.
+const RECORDS: [&str; 2] =
+    [include_str!("provider-check-20261201.jsonl"), include_str!("provider-check-20261130.jsonl")];
 
+/// A provider's newest check.
 fn record(name: &str) -> serde_json::Value {
-    RECORD
-        .lines()
+    RECORDS
+        .iter()
+        .flat_map(|record| record.lines())
         .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
         .find(|r| r["provider"] == name)
-        .unwrap_or_else(|| panic!("{name} is not in the provider check record"))
+        .unwrap_or_else(|| panic!("{name} is not in a provider check record"))
 }
 
 fn whitelisted() -> Vec<Entry> {
@@ -26,7 +31,10 @@ fn exactly_the_release_one_providers_are_whitelisted() {
     let listed: Vec<Provider> = whitelisted().iter().map(|e| e.provider).collect();
     assert_eq!(listed, WHITELISTED);
     assert_eq!(listing(Provider::Gm), Listing::NotWhitelisted, "gm waits (ADR 0022)");
-    assert_eq!(listing(Provider::CheaperInference), Listing::NotWhitelisted);
+    assert!(
+        matches!(listing(Provider::CheaperInference), Listing::Whitelisted(_)),
+        "Cheaper Inference joined release one on 1 Dec (1 MiB bodies)"
+    );
     for provider in Provider::ALL {
         if let Some(entry) = entry(provider) {
             assert_eq!(entry.provider, provider, "an entry names its own provider");

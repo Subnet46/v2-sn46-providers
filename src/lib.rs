@@ -3,8 +3,10 @@
 //!
 //! Nothing here is configuration. A miner supplies keys and a hotkey, never an endpoint, a model
 //! id or a limit (Niki's rule): a different table is a different image with a different compose
-//! hash. Every number of a whitelisted entry comes from the provider check of 30 Nov
-//! (`campaigns/providers-20261130/`, copied into `tests/`), and a test holds the two together.
+//! hash. Every number of a whitelisted entry comes from a provider check (30 Nov,
+//! `campaigns/providers-20261130/`; 1 Dec for Cheaper Inference,
+//! `campaigns/v2-phala-20261201/provider-check-2/`; both copied into `tests/`), and a test holds
+//! the two together.
 //!
 //! [`listing`] is a `match` over the closed provider list, so a new provider cannot be added
 //! without deciding its listing here.
@@ -102,6 +104,26 @@ const DEEPINFRA: Entry = Entry {
     capacity_max: 200,
 };
 
+const CHEAPER_INFERENCE: Entry = Entry {
+    provider: Provider::CheaperInference,
+    url: "https://api.cheaperinference.com/v1/chat/completions",
+    auth: Auth::Bearer,
+    upstream_model: "deepseek-v4.1-flash-1017",
+    returned_model: "deepseek-v4.1-flash-1017",
+    // Takes 1 MiB, refuses 4.5 MiB with 413 (FUNCTION_PAYLOAD_TOO_LARGE): the smallest limit of
+    // release one, so routing sends it only small bodies.
+    body_bytes_max: MIB,
+    // An output limit of 1 gives 16 tokens, as Surplus does.
+    output_floor: 16,
+    limit_key: LimitKey::MaxTokens,
+    thinking_off: ThinkingOff::ReasoningDisabled,
+    remove: ROUTING_KEYS,
+    request_allow: CHAT_FIELDS,
+    keep_only: THINKING_OFF_FIELDS,
+    capacity_start: 32,
+    capacity_max: CAPACITY_CEILING,
+};
+
 const SURPLUS: Entry = Entry {
     provider: Provider::Surplus,
     url: "https://api.surplusintelligence.ai/v1/chat/completions",
@@ -175,9 +197,15 @@ const FAKE: Entry = Entry {
     capacity_max: CAPACITY_CEILING,
 };
 
-/// The release-one allowlist (ADR 0022), in the order of [`Provider::ALL`].
-pub const WHITELISTED: [Provider; 4] =
-    [Provider::DeepInfra, Provider::Surplus, Provider::OpenScale, Provider::Engy];
+/// The release-one allowlist (ADR 0022; Cheaper Inference added 1 Dec), in the order of
+/// [`Provider::ALL`].
+pub const WHITELISTED: [Provider; 5] = [
+    Provider::DeepInfra,
+    Provider::CheaperInference,
+    Provider::Surplus,
+    Provider::OpenScale,
+    Provider::Engy,
+];
 
 /// Whether, and how, `provider` is called.
 pub const fn listing(provider: Provider) -> Listing {
@@ -186,8 +214,8 @@ pub const fn listing(provider: Provider) -> Listing {
         Provider::Surplus => Listing::Whitelisted(SURPLUS),
         Provider::OpenScale => Listing::Whitelisted(OPENSCALE),
         Provider::Engy => Listing::Whitelisted(ENGY),
-        Provider::CheaperInference
-        | Provider::LibertAi
+        Provider::CheaperInference => Listing::Whitelisted(CHEAPER_INFERENCE),
+        Provider::LibertAi
         | Provider::Fireworks
         | Provider::InferenceNet
         | Provider::Telnyx
