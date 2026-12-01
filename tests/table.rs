@@ -8,9 +8,13 @@ use sn46_wire::rewrite::{Rewrite, RewriteConfig};
 /// The provider checks the table was filled from (`results.jsonl`, no secrets in them), copied
 /// here so the test reads the same bytes in every checkout; the newest first. 30 Nov:
 /// `campaigns/providers-20261130/`; 1 Dec (DeepInfra, Cheaper Inference, Surplus):
-/// `campaigns/v2-phala-20261201/provider-check-2/`.
-const RECORDS: [&str; 2] =
-    [include_str!("provider-check-20261201.jsonl"), include_str!("provider-check-20261130.jsonl")];
+/// `campaigns/v2-phala-20261201/provider-check-2/`; 1 Dec (RedPill):
+/// `campaigns/v2-phala-20261201/provider-check-redpill/`.
+const RECORDS: [&str; 3] = [
+    include_str!("provider-check-20261201-redpill.jsonl"),
+    include_str!("provider-check-20261201.jsonl"),
+    include_str!("provider-check-20261130.jsonl"),
+];
 
 /// A provider's newest check.
 fn record(name: &str) -> serde_json::Value {
@@ -34,6 +38,10 @@ fn exactly_the_release_one_providers_are_whitelisted() {
     assert!(
         matches!(listing(Provider::CheaperInference), Listing::Whitelisted(_)),
         "Cheaper Inference joined release one on 1 Dec (1 MiB bodies)"
+    );
+    assert!(
+        matches!(listing(Provider::RedPill), Listing::Whitelisted(_)),
+        "RedPill joined release one on 1 Dec"
     );
     for provider in Provider::ALL {
         if let Some(entry) = entry(provider) {

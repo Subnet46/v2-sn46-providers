@@ -5,8 +5,9 @@
 //! id or a limit (Niki's rule): a different table is a different image with a different compose
 //! hash. Every number of a whitelisted entry comes from a provider check (30 Nov,
 //! `campaigns/providers-20261130/`; 1 Dec for Cheaper Inference,
-//! `campaigns/v2-phala-20261201/provider-check-2/`; both copied into `tests/`), and a test holds
-//! the two together.
+//! `campaigns/v2-phala-20261201/provider-check-2/`, and RedPill,
+//! `campaigns/v2-phala-20261201/provider-check-redpill/`; all copied into `tests/`), and a test
+//! holds the two together.
 //!
 //! [`listing`] is a `match` over the closed provider list, so a new provider cannot be added
 //! without deciding its listing here.
@@ -177,6 +178,23 @@ const ENGY: Entry = Entry {
     capacity_max: CAPACITY_CEILING,
 };
 
+const RED_PILL: Entry = Entry {
+    provider: Provider::RedPill,
+    url: "https://api.redpill.ai/v1/chat/completions",
+    auth: Auth::Bearer,
+    upstream_model: "deepseek/deepseek-v4.1-flash-1017",
+    returned_model: "deepseek/deepseek-v4.1-flash-1017",
+    body_bytes_max: CHECKED_BODY_BYTES_MAX,
+    output_floor: 1,
+    limit_key: LimitKey::MaxTokens,
+    thinking_off: ThinkingOff::ReasoningDisabled,
+    remove: ROUTING_KEYS,
+    request_allow: CHAT_FIELDS,
+    keep_only: THINKING_OFF_FIELDS,
+    capacity_start: 32,
+    capacity_max: CAPACITY_CEILING,
+};
+
 /// The dev image's fake provider. Its URL is a placeholder: the dev proxy reads `SN46_FAKE_URL`
 /// instead. 4.5 MB, so the size scenario routes past it on the dev stack (X10).
 #[cfg(feature = "dev")]
@@ -197,14 +215,15 @@ const FAKE: Entry = Entry {
     capacity_max: CAPACITY_CEILING,
 };
 
-/// The release-one allowlist (ADR 0022; Cheaper Inference added 1 Dec), in the order of
-/// [`Provider::ALL`].
-pub const WHITELISTED: [Provider; 5] = [
+/// The release-one allowlist (ADR 0022; Cheaper Inference and RedPill added 1 Dec), in the order
+/// of [`Provider::ALL`].
+pub const WHITELISTED: [Provider; 6] = [
     Provider::DeepInfra,
     Provider::CheaperInference,
     Provider::Surplus,
     Provider::OpenScale,
     Provider::Engy,
+    Provider::RedPill,
 ];
 
 /// Whether, and how, `provider` is called.
@@ -215,13 +234,13 @@ pub const fn listing(provider: Provider) -> Listing {
         Provider::OpenScale => Listing::Whitelisted(OPENSCALE),
         Provider::Engy => Listing::Whitelisted(ENGY),
         Provider::CheaperInference => Listing::Whitelisted(CHEAPER_INFERENCE),
+        Provider::RedPill => Listing::Whitelisted(RED_PILL),
         Provider::LibertAi
         | Provider::Fireworks
         | Provider::InferenceNet
         | Provider::Telnyx
         | Provider::NearAi
         | Provider::PrimeIntellect
-        | Provider::RedPill
         | Provider::OpenCode
         | Provider::NanoGpt
         | Provider::Gm => Listing::NotWhitelisted,
