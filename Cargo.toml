@@ -14,8 +14,8 @@ dev = ["sn46-types/dev"]
 
 [dependencies]
 # The rewrite and cleaner settings each entry is built into (limit key, remove keys, allow lists).
-sn46-wire = { git = "ssh://git@github.com/Subnet46/v2-sn46-wire.git", rev = "76cfcc03f7ed3b15f2dc74921c0fca7edd093c8a" }
-sn46-types = { git = "ssh://git@github.com/Subnet46/v2-sn46-shared.git", rev = "5f90db9b4a12c7ad43a33981660633cd4f7c241c" }
+sn46-wire = { git = "ssh://git@github.com/Subnet46/v2-sn46-wire.git", rev = "33fdc187d2cbad5d7673ceb449d7d7a941dc1f11" }
+sn46-types = { git = "ssh://git@github.com/Subnet46/v2-sn46-shared.git", rev = "1997d0271d0ea71a7c429d187f0823c3f5619916" }
 
 [dev-dependencies]
 # Reads the provider-check record the whitelisted entries are checked against.
