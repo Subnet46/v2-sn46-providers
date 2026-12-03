@@ -76,6 +76,134 @@ pub struct Entry {
     pub capacity_start: u16,
     /// The most a group may ever be given.
     pub capacity_max: u16,
+    /// Where the inference key reads its account's balance, if the provider offers it (ADR
+    /// 0027); without it a key is known to be dry only by a 402.
+    pub balance: Option<BalanceApi>,
+}
+
+/// A provider's balance endpoint: `GET` with the inference key, as the chat URL takes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BalanceApi {
+    /// https only, on the chat URL's host.
+    pub url: &'static str,
+    pub form: BalanceForm,
+}
+
+/// How a balance answer reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BalanceForm {
+    /// `credit_balance_usdc`: spendable micro-USD as an integer string, holds taken out
+    /// (Surplus). The answer names no account (its documented `deposit_address` is not sent, 3
+    /// Dec), so each key is read as its own account.
+    MicroUsdString,
+    /// `available_usd`: spendable USD as a JSON number, holds taken out; the account is
+    /// `workspace_name` (Cheaper Inference; the key needs `account:read`).
+    UsdNumber,
+}
+
+use serde_json::value::RawValue;
+
+/// The largest balance answer read.
+pub const BALANCE_BYTES_MAX: usize = 16 * 1024;
+
+/// One balance read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Balance {
+    pub micro_usd: u64,
+    /// The account's id, hashed (FNV-1a): keys of one account read the same; never shown. None
+    /// when the answer names no account. Runway is the balance's fall, so a key read alone still
+    /// gets its shared account's runway; the id only saves duplicate reads.
+    pub account: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum BalanceError {
+    #[error("the balance answer is not the documented shape")]
+    Shape,
+    #[error("the balance answer is larger than a balance")]
+    Size,
+}
+
+impl BalanceForm {
+    /// Reads a balance answer. A negative balance reads as 0.
+    pub fn parse(self, body: &[u8]) -> Result<Balance, BalanceError> {
+        if body.len() > BALANCE_BYTES_MAX {
+            return Err(BalanceError::Size);
+        }
+        // Each field's text as sent: a USD number never goes through an f64, where
+        // 9.999999999999999e-7 reads 1e-6, a micro-USD an empty account does not have.
+        type Fields<'a> = std::collections::BTreeMap<String, &'a RawValue>;
+        let raw: Fields<'_> = serde_json::from_slice(body).map_err(|_| BalanceError::Shape)?;
+        let text = |name: &str| -> Option<String> {
+            serde_json::from_str::<String>(raw.get(name)?.get()).ok()
+        };
+        let micro_usd = match self {
+            Self::MicroUsdString => {
+                let micro = text("credit_balance_usdc").and_then(|m| m.parse::<i128>().ok());
+                let micro = micro.ok_or(BalanceError::Shape)?;
+                let micro = u64::try_from(micro.max(0)).unwrap_or(u64::MAX);
+                return Ok(Balance { micro_usd: micro, account: None });
+            }
+            Self::UsdNumber => {
+                let usd = raw.get("available_usd").map(|v| v.get());
+                usd.and_then(usd_to_micro).ok_or(BalanceError::Shape)?
+            }
+        };
+        let account = text("workspace_name").ok_or(BalanceError::Shape)?;
+        Ok(Balance { micro_usd, account: Some(fnv1a(account.as_bytes())) })
+    }
+}
+
+/// A JSON number's text (`-12.5`, `3`, `0.000123`, `1e-6`) in whole micro-USD, rounded down,
+/// exactly; a negative one is 0. Anything else (a string, `null`) is not a number: `None`.
+fn usd_to_micro(text: &str) -> Option<u64> {
+    if let Some(negative) = text.strip_prefix('-') {
+        return plain_decimal(negative).map(|_| 0);
+    }
+    let plain = plain_decimal(text)?;
+    let (whole, fraction) = plain.split_once('.').unwrap_or((&plain, ""));
+    let micro: String = fraction.chars().chain(std::iter::repeat('0')).take(6).collect();
+    let whole = whole.parse::<u64>().ok()?.checked_mul(1_000_000)?;
+    whole.checked_add(micro.parse::<u64>().ok()?)
+}
+
+/// The most an exponent may shift the point: further is no balance (and no long string).
+const EXPONENT_MAX: i64 = 40;
+
+/// `digits[.digits][e[+-]digits]` without its exponent: `1.5e-3` is `0.0015`.
+fn plain_decimal(text: &str) -> Option<String> {
+    let (mantissa, exponent) = match text.split_once(['e', 'E']) {
+        Some((m, e)) => (m, e.strip_prefix('+').unwrap_or(e).parse::<i64>().ok()?),
+        None => (text, 0),
+    };
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if !digits(whole) || !(fraction.is_empty() || digits(fraction)) {
+        return None;
+    }
+    if exponent.unsigned_abs() > EXPONENT_MAX.unsigned_abs() {
+        return None;
+    }
+    let all = format!("{whole}{fraction}");
+    let point = i64::try_from(whole.len()).ok()?.checked_add(exponent)?;
+    let len = i64::try_from(all.len()).ok()?;
+    if point <= 0 {
+        let zeros = usize::try_from(point.checked_neg()?).ok()?;
+        return Some(format!("0.{}{all}", "0".repeat(zeros)));
+    }
+    if point >= len {
+        let zeros = usize::try_from(point.checked_sub(len)?).ok()?;
+        return Some(format!("{all}{}", "0".repeat(zeros)));
+    }
+    let (head, tail) = all.split_at(usize::try_from(point).ok()?);
+    Some(format!("{head}.{tail}"))
+}
+
+/// FNV-1a, 64 bits: names an account without keeping its id.
+pub fn fnv1a(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |hash, b| {
+        (hash ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
 }
 
 /// Whether, and how, a provider is called in this release.
@@ -103,6 +231,7 @@ const DEEPINFRA: Entry = Entry {
     capacity_start: 32,
     // Its documented limit: 200 in flight per model per account.
     capacity_max: 200,
+    balance: None,
 };
 
 const CHEAPER_INFERENCE: Entry = Entry {
@@ -123,6 +252,10 @@ const CHEAPER_INFERENCE: Entry = Entry {
     keep_only: THINKING_OFF_FIELDS,
     capacity_start: 32,
     capacity_max: CAPACITY_CEILING,
+    balance: Some(BalanceApi {
+        url: "https://api.cheaperinference.com/v1/account/balance",
+        form: BalanceForm::UsdNumber,
+    }),
 };
 
 const SURPLUS: Entry = Entry {
@@ -141,6 +274,10 @@ const SURPLUS: Entry = Entry {
     keep_only: THINKING_OFF_FIELDS,
     capacity_start: 32,
     capacity_max: CAPACITY_CEILING,
+    balance: Some(BalanceApi {
+        url: "https://api.surplusintelligence.ai/v1/payments/balance",
+        form: BalanceForm::MicroUsdString,
+    }),
 };
 
 const OPENSCALE: Entry = Entry {
@@ -159,6 +296,7 @@ const OPENSCALE: Entry = Entry {
     // 14 of 16 parallel streams succeeded: 4 is the level it carried whole.
     capacity_start: 4,
     capacity_max: CAPACITY_CEILING,
+    balance: None,
 };
 
 const ENGY: Entry = Entry {
@@ -176,6 +314,7 @@ const ENGY: Entry = Entry {
     keep_only: THINKING_OFF_FIELDS,
     capacity_start: 32,
     capacity_max: CAPACITY_CEILING,
+    balance: None,
 };
 
 const RED_PILL: Entry = Entry {
@@ -193,6 +332,7 @@ const RED_PILL: Entry = Entry {
     keep_only: THINKING_OFF_FIELDS,
     capacity_start: 32,
     capacity_max: CAPACITY_CEILING,
+    balance: None,
 };
 
 /// The dev image's fake provider. Its URL is a placeholder: the dev proxy reads `SN46_FAKE_URL`
@@ -213,6 +353,11 @@ const FAKE: Entry = Entry {
     keep_only: THINKING_OFF_FIELDS,
     capacity_start: 64,
     capacity_max: CAPACITY_CEILING,
+    // The fake provider's balance (dev image): the loop drains it to test the runway close.
+    balance: Some(BalanceApi {
+        url: "http://fake.invalid/v1/payments/balance",
+        form: BalanceForm::MicroUsdString,
+    }),
 };
 
 /// The release-one allowlist (ADR 0022; Cheaper Inference and RedPill added 1 Dec), in the order
@@ -279,5 +424,13 @@ impl Entry {
         );
         debug_assert!((1..=self.capacity_max).contains(&self.capacity_start));
         debug_assert!(self.capacity_max <= CAPACITY_CEILING);
+        debug_assert!(
+            self.balance.is_none_or(|b| {
+                let host = |url: &str| url.split('/').nth(2).map(str::to_owned);
+                (b.url.starts_with("https://") || cfg!(feature = "dev"))
+                    && host(b.url) == host(self.url)
+            }),
+            "a balance endpoint on the chat host, so the egress allows nothing new"
+        );
     }
 }

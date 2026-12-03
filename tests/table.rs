@@ -180,3 +180,55 @@ fn a_legacy_function_call_answer_reaches_the_customer() {
         );
     }
 }
+
+/// Balance answers (ADR 0027), in the documented shapes of 3 Dec: Surplus in micro-USD strings,
+/// Cheaper Inference in USD numbers; keys of one account read the same account. Surplus names no
+/// account in the answer (seen 3 Dec: no `deposit_address`), so its keys are each their own.
+#[test]
+fn balance_answers_read_in_micro_usd_with_their_account() {
+    use sn46_providers::{BalanceForm, fnv1a};
+    let surplus = br#"{"balance_usdc":"1","credit_balance_usdc":"142180000","fiat_held_usdc":"0"}"#;
+    let read = BalanceForm::MicroUsdString.parse(surplus).unwrap();
+    assert_eq!((read.micro_usd, read.account), (142_180_000, None));
+    let cheaper =
+        br#"{"object":"account.balance","available_usd":12.3456789,"workspace_name":"w"}"#;
+    let read = BalanceForm::UsdNumber.parse(cheaper).unwrap();
+    assert_eq!((read.micro_usd, read.account), (12_345_678, Some(fnv1a(b"w"))));
+    let negative = br#"{"available_usd":-3.5,"workspace_name":"w"}"#;
+    assert_eq!(BalanceForm::UsdNumber.parse(negative).unwrap().micro_usd, 0);
+    // serde_json spells a small float with an exponent: read exactly, not refused.
+    for (text, micro) in [("0.000001", 1), ("1e-6", 1), ("2.5e-5", 25), ("1.5E2", 150_000_000)] {
+        let body = format!(r#"{{"available_usd":{text},"workspace_name":"w"}}"#);
+        assert_eq!(
+            BalanceForm::UsdNumber.parse(body.as_bytes()).unwrap().micro_usd,
+            micro,
+            "{text}"
+        );
+    }
+    // Read from the text, not through an f64 (whose shortest spelling of this is 1e-6).
+    let under = br#"{"available_usd":9.999999999999999e-7,"workspace_name":"w"}"#;
+    assert_eq!(BalanceForm::UsdNumber.parse(under).unwrap().micro_usd, 0, "not a micro-USD");
+    let long = br#"{"available_usd":12.34567891234567891234,"workspace_name":"w"}"#;
+    assert_eq!(BalanceForm::UsdNumber.parse(long).unwrap().micro_usd, 12_345_678);
+    assert!(
+        BalanceForm::UsdNumber.parse(br#"{"available_usd":null,"workspace_name":"w"}"#).is_err()
+    );
+    let tiny = br#"{"available_usd":1e-7,"workspace_name":"w"}"#;
+    assert_eq!(BalanceForm::UsdNumber.parse(tiny).unwrap().micro_usd, 0, "under a micro-USD");
+    let huge = br#"{"available_usd":1e300,"workspace_name":"w"}"#;
+    assert!(BalanceForm::UsdNumber.parse(huge).is_err(), "no such balance");
+    let whole = br#"{"available_usd":7,"workspace_name":"w"}"#;
+    assert_eq!(BalanceForm::UsdNumber.parse(whole).unwrap().micro_usd, 7_000_000);
+    assert!(BalanceForm::UsdNumber.parse(br#"{"available_usd":"7"}"#).is_err());
+    assert!(BalanceForm::UsdNumber.parse(br#"{"available_usd":7}"#).is_err(), "no account");
+    assert!(BalanceForm::MicroUsdString.parse(br#"{"balance_usdc":"1"}"#).is_err(), "no amount");
+    assert!(BalanceForm::MicroUsdString.parse(br#"{"credit_balance_usdc":1}"#).is_err());
+    let big = vec![b' '; sn46_providers::BALANCE_BYTES_MAX + 1];
+    assert!(BalanceForm::UsdNumber.parse(&big).is_err());
+    // Only providers whose inference key reads its balance have an endpoint.
+    let with: Vec<_> = sn46_providers::WHITELISTED
+        .iter()
+        .filter(|p| sn46_providers::entry(**p).is_some_and(|e| e.balance.is_some()))
+        .collect();
+    assert_eq!(with, [&Provider::CheaperInference, &Provider::Surplus]);
+}

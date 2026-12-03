@@ -17,9 +17,11 @@ dev = ["sn46-types/dev"]
 sn46-wire = { git = "ssh://git@github.com/Subnet46/v2-sn46-wire.git", rev = "33fdc187d2cbad5d7673ceb449d7d7a941dc1f11" }
 sn46-types = { git = "ssh://git@github.com/Subnet46/v2-sn46-shared.git", rev = "1997d0271d0ea71a7c429d187f0823c3f5619916" }
 
-[dev-dependencies]
-# Reads the provider-check record the whitelisted entries are checked against.
-serde_json = "1"
+# Reads balance answers (ADR 0027); also the provider-check record in the tests. `raw_value`: a
+# USD number is read from its text as sent, never through an f64 (STYLE.md: money is exact).
+serde_json = { version = "1", features = ["raw_value"] }
+# The balance answer's error type, as every library's (STYLE.md).
+thiserror = "2"
 
 # This crate is its own repo (ADR 0023): the workspace settings sn46-shared's root carries.
 [workspace]
