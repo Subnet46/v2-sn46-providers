@@ -1,8 +1,14 @@
 //! The table against the provider check it was filled from, and against the rules for an entry.
 
-use sn46_providers::{CAPACITY_CEILING, Entry, Listing, WHITELISTED, entry, listing};
-use sn46_types::ids::Provider;
+use sn46_providers::{
+    CAPACITY_CEILING, Entry, Listing, WHITELISTED, entry, listing, response_allow,
+};
+use std::collections::BTreeMap;
+
+use sn46_types::ids::{Model, Provider};
+use sn46_types::request::ServingMode;
 use sn46_wire::clean::{CleanConfig, Cleaner};
+use sn46_wire::rewrite::CHAT_FIELDS;
 use sn46_wire::rewrite::{Rewrite, RewriteConfig};
 
 /// The provider checks the table was filled from (`results.jsonl`, no secrets in them), copied
@@ -57,13 +63,10 @@ fn every_whitelisted_entry_agrees_with_its_provider_check() {
         assert_eq!(r["ok"], true, "{:?} passed the check", entry.provider);
         let base = r["base_url"].as_str().unwrap().trim_end_matches('/');
         assert_eq!(entry.url, format!("{base}/chat/completions"), "{:?}", entry.provider);
-        assert_eq!(
-            entry.upstream_model, r["model"],
-            "{:?}: the id the check asked for",
-            entry.provider
-        );
-        assert_eq!(entry.returned_model, r["model_returned"], "{:?}", entry.provider);
-        assert_eq!(entry.returned_model, r["model_returned_stream"], "{:?}", entry.provider);
+        let ds = entry.model(Model::DeepSeekV41Flash).expect("every provider serves DeepSeek");
+        assert_eq!(ds.upstream_model, r["model"], "{:?}: the id the check asked", entry.provider);
+        assert_eq!(ds.returned_model, r["model_returned"], "{:?}", entry.provider);
+        assert_eq!(ds.returned_model, r["model_returned_stream"], "{:?}", entry.provider);
         assert_eq!(r["auth"], "bearer");
         assert_eq!(r["thinking_off_form"], serde_json::json!({"reasoning": {"enabled": false}}));
         let checks = &r["checks"];
@@ -75,7 +78,7 @@ fn every_whitelisted_entry_agrees_with_its_provider_check() {
             entry.provider
         );
         let floor = checks["output_limit"]["tokens_for_limit_1"].as_u64().unwrap();
-        assert_eq!(u64::from(entry.output_floor), floor, "{:?}", entry.provider);
+        assert_eq!(u64::from(ds.output_floor), floor, "{:?}", entry.provider);
         let overlap = checks["overlap"]["verified_overlap"].as_u64().unwrap();
         assert_eq!(u64::from(entry.capacity_start), overlap, "{:?}", entry.provider);
     }
@@ -86,24 +89,26 @@ fn every_entry_holds_the_rules_and_builds_a_rewrite_and_a_cleaner() {
     for entry in whitelisted() {
         entry.debug_check();
         assert!(entry.url.starts_with("https://"), "{:?}", entry.provider);
-        assert!(!entry.keep_only.is_empty(), "S3 allow list for {:?}", entry.provider);
         assert!(entry.capacity_max <= CAPACITY_CEILING);
-        Rewrite::new(RewriteConfig {
-            upstream_model: entry.upstream_model,
-            limit_key: entry.limit_key,
-            remove: entry.remove,
-            allow: Some(entry.request_allow),
-            body_bytes_max: entry.body_bytes_max as usize,
-        })
-        .unwrap_or_else(|e| panic!("{:?}: {e}", entry.provider));
-        Cleaner::new(CleanConfig {
-            public_model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-            strip: &[],
-            keep_only: Some(entry.keep_only),
-            keep_comments: false,
-            force_shape: true,
-        })
-        .unwrap_or_else(|e| panic!("{:?}: {e}", entry.provider));
+        for row in entry.models {
+            Rewrite::new(RewriteConfig {
+                upstream_model: row.upstream_model,
+                limit_key: entry.limit_key,
+                remove: entry.remove,
+                allow: Some(row.request_allow),
+                body_bytes_max: entry.body_bytes_max as usize,
+                thinking_on: sn46_providers::thinking_on(row.model),
+            })
+            .unwrap_or_else(|e| panic!("{:?} {:?}: {e}", entry.provider, row.model));
+            Cleaner::new(CleanConfig {
+                public_model: row.model.public_id(),
+                strip: &[],
+                keep_only: Some(response_allow(row.model.mode())),
+                keep_comments: false,
+                force_shape: true,
+            })
+            .unwrap_or_else(|e| panic!("{:?} {:?}: {e}", entry.provider, row.model));
+        }
     }
 }
 
@@ -116,7 +121,7 @@ fn no_entry_names_a_host_outside_https() {
 }
 
 #[test]
-fn no_entry_lets_reasoning_text_reach_a_customer() {
+fn no_thinking_off_row_lets_reasoning_text_reach_a_customer() {
     // Codex gate pass 2, ADR 0005: with thinking off, `reasoning_content` and `reasoning` are
     // dropped even when a provider sends them.
     let event = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\",\"reasoning_content\":\"Let me think\",\"reasoning\":\"Let me think\"}}]}\n\n";
@@ -124,7 +129,7 @@ fn no_entry_lets_reasoning_text_reach_a_customer() {
         let mut cleaner = Cleaner::new(CleanConfig {
             public_model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
             strip: &[],
-            keep_only: Some(entry.keep_only),
+            keep_only: Some(response_allow(ServingMode::ThinkingOff)),
             keep_comments: false,
             force_shape: true,
         })
@@ -156,11 +161,11 @@ fn a_legacy_function_call_answer_reaches_the_customer() {
     // Codex gate pass 7: requests forward `functions` and `function_call`, so the answer's
     // `function_call` must pass every provider's response list.
     let event = "data: {\"choices\":[{\"index\":0,\"delta\":{\"function_call\":{\"name\":\"get\",\"arguments\":\"{}\"}},\"finish_reason\":\"function_call\"}]}\n\n";
-    for entry in whitelisted() {
+    for mode in [ServingMode::ThinkingOff, ServingMode::ThinkingOn] {
         let mut cleaner = Cleaner::new(CleanConfig {
             public_model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
             strip: &[],
-            keep_only: Some(entry.keep_only),
+            keep_only: Some(response_allow(mode)),
             keep_comments: false,
             force_shape: true,
         })
@@ -175,8 +180,7 @@ fn a_legacy_function_call_answer_reaches_the_customer() {
         let out = String::from_utf8(out).unwrap();
         assert!(
             out.contains(r#""function_call":{"name":"get","arguments":"{}"}"#),
-            "{:?}: {out}",
-            entry.provider
+            "{mode:?}: {out}"
         );
     }
 }
@@ -231,4 +235,150 @@ fn balance_answers_read_in_micro_usd_with_their_account() {
         .filter(|p| sn46_providers::entry(**p).is_some_and(|e| e.balance.is_some()))
         .collect();
     assert_eq!(with, [&Provider::CheaperInference, &Provider::Surplus]);
+}
+
+/// The 4 Dec probe of the three new models (`campaigns/multimodel-20261204/probe/`, no secrets):
+/// every row, then GLM again with thinking on (it always reasons at four providers), then which
+/// delta key carried the reasoning text. The newest record of a row wins.
+const PROBES: [&str; 2] =
+    [include_str!("probe-20261204-glm-on.jsonl"), include_str!("probe-20261204.jsonl")];
+const FIELDS: &str = include_str!("probe-20261204-fields.jsonl");
+
+fn probe(provider: &str, family: &str) -> Option<serde_json::Value> {
+    PROBES
+        .iter()
+        .flat_map(|record| record.lines())
+        .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+        .find(|r| r["provider"] == provider && r["family"] == family)
+}
+
+fn family(model: Model) -> Option<&'static str> {
+    match model {
+        Model::DeepSeekV41Flash => None,
+        Model::Glm53Flash => Some("glm"),
+        Model::KimiK31Pro => Some("kimi"),
+        Model::Qwen38_27b => Some("qwen"),
+    }
+}
+
+/// Sampling fields only: a row that refuses one drops it (decision 17).
+const SAMPLING: [&str; 10] = [
+    "temperature",
+    "top_p",
+    "top_k",
+    "min_p",
+    "repetition_penalty",
+    "presence_penalty",
+    "frequency_penalty",
+    "seed",
+    "stop",
+    "logit_bias",
+];
+
+#[test]
+fn every_new_model_row_agrees_with_the_probe() {
+    for entry in whitelisted() {
+        for row in entry.models {
+            let Some(family) = family(row.model) else { continue };
+            let who = format!("{:?} {family}", entry.provider);
+            let r = probe(entry.provider.as_str(), family).unwrap_or_else(|| panic!("{who}"));
+            assert_eq!(r["model"], row.upstream_model, "{who}");
+            assert_eq!(r["model_returned"], row.returned_model, "{who}");
+            assert_eq!(r["thinking"], true, "{who}: every new model is served thinking");
+            assert_eq!(row.model.mode(), ServingMode::ThinkingOn, "{who}");
+            for check in ["mode", "includes", "cap", "tools"] {
+                assert_eq!(r[check]["ok"], true, "{who}: {check}");
+            }
+            assert_eq!(row.lacks.images, r["image"]["ok"] != true, "{who}: images");
+            let refused: Vec<&str> = r["params"]["fields"]
+                .as_object()
+                .unwrap()
+                .iter()
+                .filter(|(_, status)| **status != 200)
+                .map(|(k, _)| k.as_str())
+                .collect();
+            let functions = refused.contains(&"functions") || refused.contains(&"function_call");
+            assert_eq!(row.lacks.functions, functions, "{who}: functions");
+            assert!(!refused.contains(&"logprobs") && !refused.contains(&"response_format"));
+            let dropped: Vec<&str> =
+                CHAT_FIELDS.iter().copied().filter(|k| !row.request_allow.contains(k)).collect();
+            let sampling: Vec<&str> = CHAT_FIELDS
+                .iter()
+                .copied()
+                .filter(|k| SAMPLING.contains(k) && refused.contains(k))
+                .collect();
+            assert_eq!(dropped, sampling, "{who}: exactly the refused sampling fields drop");
+        }
+    }
+}
+
+#[test]
+fn every_thinking_row_streams_reasoning_as_reasoning_content() {
+    let fields: Vec<serde_json::Value> =
+        FIELDS.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    for entry in whitelisted() {
+        for row in entry.models {
+            let Some(family) = family(row.model) else { continue };
+            let r = fields.iter().find(|f| f[0] == entry.provider.as_str() && f[1] == family);
+            let r = r.unwrap_or_else(|| panic!("{:?} {family}", entry.provider));
+            // A row that sent no reasoning on the trivial prompt (OpenScale Kimi) sent no
+            // `reasoning` alone either.
+            assert!(r[2].get("reasoning").is_none() || r[2].get("reasoning_content").is_some());
+        }
+    }
+    // Cheaper Inference sends GLM's reasoning only as `reasoning`: not whitelisted for it.
+    let ci = fields.iter().find(|f| f[0] == "cheaperinference" && f[1] == "glm").unwrap();
+    assert!(ci[2].get("reasoning_content").is_none());
+    assert!(entry(Provider::CheaperInference).unwrap().model(Model::Glm53Flash).is_none());
+}
+
+#[test]
+fn every_probed_row_that_passed_is_whitelisted_but_cheaper_inference_glm_and_qwen() {
+    for (family, model) in
+        [("glm", Model::Glm53Flash), ("kimi", Model::KimiK31Pro), ("qwen", Model::Qwen38_27b)]
+    {
+        for provider in WHITELISTED {
+            let passed = probe(provider.as_str(), family).is_some_and(|r| r["mode"]["ok"] == true);
+            let listed = entry(provider).unwrap().model(model).is_some();
+            // GLM: reasoning only as `reasoning`; Qwen: rendered at another effort, counted under
+            // our floor.
+            let left_out = provider == Provider::CheaperInference
+                && matches!(model, Model::Glm53Flash | Model::Qwen38_27b);
+            assert_eq!(listed, passed && !left_out, "{provider:?} {family}");
+        }
+    }
+}
+
+/// The forms probe (`campaigns/multimodel-20261204/probe/forms.py`): the canary prompt sent with
+/// no switch, `reasoning.enabled`, and `reasoning_effort: high`.
+#[test]
+fn each_models_thinking_form_counts_the_prompt_as_most_rows_do() {
+    let mut by_model: BTreeMap<String, Vec<(String, u64)>> = BTreeMap::new();
+    for line in include_str!("probe-20261204-forms.jsonl").lines() {
+        let row: serde_json::Value = serde_json::from_str(line).unwrap();
+        let (provider, family) = (row[0].as_str().unwrap(), row[1].as_str().unwrap());
+        if provider == "cheaperinference" && family != "kimi" {
+            continue;
+        }
+        let model = match family {
+            "glm" => Model::Glm53Flash,
+            "kimi" => Model::KimiK31Pro,
+            _ => Model::Qwen38_27b,
+        };
+        let form = match sn46_providers::thinking_on(model) {
+            sn46_wire::rewrite::ThinkingOn::Ask => "enabled",
+            sn46_wire::rewrite::ThinkingOn::ProviderDefault => "none",
+        };
+        let prompt = row[2][form]["prompt"].as_u64().unwrap();
+        by_model.entry(family.to_owned()).or_default().push((provider.to_owned(), prompt));
+    }
+    // Under the chosen form every row of a model counts the canary prompt alike, but DeepInfra
+    // Kimi, which counts 3 more whatever the form (its template adds a default system line).
+    for (family, rows) in &by_model {
+        let least = rows.iter().map(|r| r.1).min().unwrap();
+        for (provider, prompt) in rows {
+            let slack = if *family == "kimi" && provider == "deepinfra" { 4 } else { 0 };
+            assert!(prompt - least <= slack, "{family} {provider} counts {prompt}, others {least}");
+        }
+    }
 }
