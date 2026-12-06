@@ -116,10 +116,9 @@ pub struct Entry {
     pub limit_key: LimitKey,
     /// Top-level request keys removed besides the reasoning ones.
     pub remove: &'static [&'static str],
-    /// In-flight requests a new key group starts with: the parallel streams the check saw it
-    /// carry. A lower bound; the proxy learns the rest.
-    pub capacity_start: u16,
-    /// The most a group may ever be given.
+    /// In-flight requests per model a key group may carry: its documented limit, else the ceiling.
+    /// Every group starts here and is cut by congestion (a 429 or a late first token), so only the
+    /// provider limits what a miner carries.
     pub capacity_max: u16,
     /// Where the inference key reads its account's balance, if the provider offers it (ADR
     /// 0027); without it a key is known to be dry only by a 402.
@@ -316,7 +315,6 @@ const DEEPINFRA: Entry = Entry {
     body_bytes_max: CHECKED_BODY_BYTES_MAX,
     limit_key: LimitKey::MaxTokens,
     remove: ROUTING_KEYS,
-    capacity_start: 32,
     // Its documented limit: 200 in flight per model per account.
     capacity_max: 200,
     balance: None,
@@ -340,7 +338,6 @@ const CHEAPER_INFERENCE: Entry = Entry {
     body_bytes_max: MIB,
     limit_key: LimitKey::MaxTokens,
     remove: ROUTING_KEYS,
-    capacity_start: 32,
     capacity_max: CAPACITY_CEILING,
     balance: Some(BalanceApi {
         url: "https://api.cheaperinference.com/v1/account/balance",
@@ -361,7 +358,6 @@ const SURPLUS: Entry = Entry {
     body_bytes_max: 10 * MIB,
     limit_key: LimitKey::MaxTokens,
     remove: ROUTING_KEYS,
-    capacity_start: 32,
     capacity_max: CAPACITY_CEILING,
     balance: Some(BalanceApi {
         url: "https://api.surplusintelligence.ai/v1/payments/balance",
@@ -393,8 +389,6 @@ const OPENSCALE: Entry = Entry {
     body_bytes_max: CHECKED_BODY_BYTES_MAX,
     limit_key: LimitKey::MaxTokens,
     remove: ROUTING_KEYS,
-    // 14 of 16 parallel streams succeeded: 4 is the level it carried whole.
-    capacity_start: 4,
     capacity_max: CAPACITY_CEILING,
     balance: None,
 };
@@ -422,7 +416,6 @@ const ENGY: Entry = Entry {
     body_bytes_max: CHECKED_BODY_BYTES_MAX,
     limit_key: LimitKey::MaxTokens,
     remove: ROUTING_KEYS,
-    capacity_start: 32,
     capacity_max: CAPACITY_CEILING,
     balance: None,
 };
@@ -443,7 +436,6 @@ const RED_PILL: Entry = Entry {
     body_bytes_max: CHECKED_BODY_BYTES_MAX,
     limit_key: LimitKey::MaxTokens,
     remove: ROUTING_KEYS,
-    capacity_start: 32,
     capacity_max: CAPACITY_CEILING,
     balance: None,
 };
@@ -464,7 +456,6 @@ const FAKE: Entry = Entry {
     body_bytes_max: 9 * MIB / 2,
     limit_key: LimitKey::MaxTokens,
     remove: ROUTING_KEYS,
-    capacity_start: 64,
     capacity_max: CAPACITY_CEILING,
     // The fake provider's balance (dev image): the loop drains it to test the runway close.
     balance: Some(BalanceApi {
@@ -552,7 +543,7 @@ impl Entry {
                 || rule.scope != sn46_wire::classify::Scope::Delta),
             "ADR 0005: no reasoning text reaches a customer with thinking off"
         );
-        debug_assert!((1..=self.capacity_max).contains(&self.capacity_start));
+        debug_assert!(self.capacity_max > 0);
         debug_assert!(self.capacity_max <= CAPACITY_CEILING);
         debug_assert!(
             self.balance.is_none_or(|b| {

@@ -80,7 +80,7 @@ fn every_whitelisted_entry_agrees_with_its_provider_check() {
         let floor = checks["output_limit"]["tokens_for_limit_1"].as_u64().unwrap();
         assert_eq!(u64::from(ds.output_floor), floor, "{:?}", entry.provider);
         let overlap = checks["overlap"]["verified_overlap"].as_u64().unwrap();
-        assert_eq!(u64::from(entry.capacity_start), overlap, "{:?}", entry.provider);
+        assert!(u64::from(entry.capacity_max) >= overlap, "{:?}: starts above", entry.provider);
     }
 }
 
