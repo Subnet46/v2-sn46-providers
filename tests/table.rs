@@ -262,6 +262,10 @@ fn family(model: Model) -> Option<&'static str> {
 }
 
 /// Sampling fields only: a row that refuses one drops it (decision 17).
+/// Sampling fields a provider began to refuse after the probe of 4 Dec: Engy's Kimi takes no
+/// `temperature` but 1 since 7 Dec (gamma loop, `t1-kimi-engy-*`).
+const REFUSED_SINCE: [(&str, &str, &str); 1] = [("engy", "kimi", "temperature")];
+
 const SAMPLING: [&str; 10] = [
     "temperature",
     "top_p",
@@ -296,6 +300,12 @@ fn every_new_model_row_agrees_with_the_probe() {
                 .iter()
                 .filter(|(_, status)| **status != 200)
                 .map(|(k, _)| k.as_str())
+                .chain(
+                    REFUSED_SINCE
+                        .iter()
+                        .filter(|(p, f, _)| *p == entry.provider.as_str() && *f == family)
+                        .map(|(_, _, k)| *k),
+                )
                 .collect();
             let functions = refused.contains(&"functions") || refused.contains(&"function_call");
             assert_eq!(row.lacks.functions, functions, "{who}: functions");

@@ -264,9 +264,10 @@ const DS_HF: &str = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
 const DS: &str = "deepseek-v4.1-flash-1017";
 const DS_SLASH: &str = "deepseek/deepseek-v4.1-flash-1017";
 
-/// Engy's Kimi refuses these four sampling fields with a 400 (probe of 4 Dec): dropped there.
-const CHAT_FIELDS_LESS_TOP_P_MIN_P_PENALTIES: &[&str] = &[
-    "temperature",
+/// Engy's Kimi refuses these sampling fields with a 400: `top_p`, `min_p` and the two penalties
+/// (probe of 4 Dec), and since 7 Dec any `temperature` but 1 (gamma loop): dropped there, so Kimi
+/// on Engy runs at its default temperature.
+const CHAT_FIELDS_LESS_SAMPLING: &[&str] = &[
     "top_k",
     "repetition_penalty",
     "seed",
@@ -405,7 +406,7 @@ const ENGY: Entry = Entry {
             ..served(Model::Glm53Flash, "glm-5.3-flash", "glm-5.3-flash", 1)
         },
         ModelEntry {
-            request_allow: CHAT_FIELDS_LESS_TOP_P_MIN_P_PENALTIES,
+            request_allow: CHAT_FIELDS_LESS_SAMPLING,
             ..served(Model::KimiK31Pro, "kimi-k3.1-pro", "kimi-k3.1-pro", 1)
         },
         ModelEntry {
