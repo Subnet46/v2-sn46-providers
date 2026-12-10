@@ -14,8 +14,8 @@ dev = ["sn46-types/dev"]
 
 [dependencies]
 # The rewrite and cleaner settings each entry is built into (limit key, remove keys, allow lists).
-sn46-wire = { git = "ssh://git@github.com/Subnet46/v2-sn46-wire.git", rev = "cfcfd0dc1231316ffeeebd3abb44c4c46765cbd1" }
-sn46-types = { git = "ssh://git@github.com/Subnet46/v2-sn46-shared.git", rev = "5a382801207124e2eaf081889c7e2c593edd60b4" }
+sn46-wire = { git = "ssh://git@github.com/Subnet46/v2-sn46-wire.git", rev = "2541c12bc3f5373463e3d2f58b757d6014fc7ed6" }
+sn46-types = { git = "ssh://git@github.com/Subnet46/v2-sn46-shared.git", rev = "8f6e195d51561e5f33b5486fcdf0bce970874dc6" }
 
 # Reads balance answers (ADR 0027); also the provider-check record in the tests. `raw_value`: a
 # USD number is read from its text as sent, never through an f64 (STYLE.md: money is exact).
