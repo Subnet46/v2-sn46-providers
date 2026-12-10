@@ -1,0 +1,118 @@
+{
+ "object": "list",
+ "data": [
+  {
+   "id": "zai-org/GLM-5.3-Flash",
+   "object": "model",
+   "created": 0,
+   "owned_by": "deepinfra",
+   "root": "zai-org/GLM-5.3-Flash",
+   "parent": null,
+   "metadata": {
+    "context_length": 1048576,
+    "max_tokens": 1048576,
+    "pricing": {
+     "input_tokens": 0.15,
+     "output_tokens": 0.5,
+     "cache_read_tokens": 0.03
+    },
+    "discount": 0.0,
+    "tags": [
+     "chat",
+     "vlm",
+     "vision",
+     "prompt_cache",
+     "reasoning"
+    ],
+    "default_width": null,
+    "default_height": null,
+    "default_iterations": null
+   }
+  },
+  {
+   "id": "Qwen/Qwen3.8-27B",
+   "object": "model",
+   "created": 0,
+   "owned_by": "deepinfra",
+   "root": "Qwen/Qwen3.8-27B",
+   "parent": null,
+   "metadata": {
+    "context_length": 262144,
+    "max_tokens": 262144,
+    "pricing": {
+     "input_tokens": 0.2,
+     "output_tokens": 2.5,
+     "cache_read_tokens": 0.05
+    },
+    "discount": 0.25,
+    "tags": [
+     "chat",
+     "vlm",
+     "vision",
+     "prompt_cache",
+     "reasoning_effort",
+     "reasoning"
+    ],
+    "default_width": null,
+    "default_height": null,
+    "default_iterations": null
+   }
+  },
+  {
+   "id": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+   "object": "model",
+   "created": 0,
+   "owned_by": "deepinfra",
+   "root": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+   "parent": null,
+   "metadata": {
+    "context_length": 1048576,
+    "max_tokens": 1048576,
+    "pricing": {
+     "input_tokens": 0.2,
+     "output_tokens": 0.6,
+     "cache_read_tokens": 0.006
+    },
+    "discount": 0.51,
+    "tags": [
+     "chat",
+     "vlm",
+     "vision",
+     "prompt_cache",
+     "reasoning"
+    ],
+    "default_width": null,
+    "default_height": null,
+    "default_iterations": null
+   }
+  },
+  {
+   "id": "moonshotai/Kimi-K3.1-Pro",
+   "object": "model",
+   "created": 0,
+   "owned_by": "deepinfra",
+   "root": "moonshotai/Kimi-K3.1-Pro",
+   "parent": null,
+   "metadata": {
+    "context_length": 1048576,
+    "max_tokens": 1048576,
+    "pricing": {
+     "input_tokens": 2.0,
+     "output_tokens": 10.0,
+     "cache_read_tokens": 0.2
+    },
+    "discount": 0.05,
+    "tags": [
+     "chat",
+     "vlm",
+     "vision",
+     "prompt_cache",
+     "reasoning"
+    ],
+    "default_width": null,
+    "default_height": null,
+    "default_iterations": null
+   }
+  }
+ ]
+}

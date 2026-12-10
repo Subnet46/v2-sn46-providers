@@ -20,6 +20,8 @@ sn46-types = { git = "ssh://git@github.com/Subnet46/v2-sn46-shared.git", rev = "
 # Reads balance answers (ADR 0027); also the provider-check record in the tests. `raw_value`: a
 # USD number is read from its text as sent, never through an f64 (STYLE.md: money is exact).
 serde_json = { version = "1", features = ["raw_value"] }
+# The catalogue entries' shapes (`price`), read field by field into borrowed text.
+serde = { version = "1", features = ["derive"] }
 # The balance answer's error type, as every library's (STYLE.md).
 thiserror = "2"
 

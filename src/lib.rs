@@ -19,6 +19,10 @@ use sn46_types::snapshot::Lacks;
 use sn46_wire::clean::{OPENAI_FIELDS, StripRule, THINKING_OFF_FIELDS};
 use sn46_wire::rewrite::{CHAT_FIELDS, LimitKey, ROUTING_KEYS, ThinkingOn};
 
+pub mod price;
+
+use price::{Catalogue, Shape};
+
 /// One mebibyte.
 const MIB: u32 = 1024 * 1024;
 /// The largest body the provider check sends (RouterPlus sends up to 13.5 MB); a provider that took
@@ -123,6 +127,8 @@ pub struct Entry {
     /// Where the inference key reads its account's balance, if the provider offers it (ADR
     /// 0027); without it a key is known to be dry only by a 402.
     pub balance: Option<BalanceApi>,
+    /// Where control reads its prices (`price`); none: its cost rows are loaded by hand.
+    pub catalogue: Option<Catalogue>,
 }
 
 /// A provider's balance endpoint: `GET` with the inference key, as the chat URL takes it.
@@ -319,6 +325,11 @@ const DEEPINFRA: Entry = Entry {
     // Its documented limit: 200 in flight per model per account.
     capacity_max: 200,
     balance: None,
+    catalogue: Some(Catalogue {
+        url: "https://api.deepinfra.com/v1/openai/models",
+        keyed: false,
+        shape: Shape::DeepInfra,
+    }),
 };
 
 const CHEAPER_INFERENCE: Entry = Entry {
@@ -344,6 +355,11 @@ const CHEAPER_INFERENCE: Entry = Entry {
         url: "https://api.cheaperinference.com/v1/account/balance",
         form: BalanceForm::UsdNumber,
     }),
+    catalogue: Some(Catalogue {
+        url: "https://api.cheaperinference.com/v1/models",
+        keyed: true,
+        shape: Shape::CheaperInference,
+    }),
 };
 
 const SURPLUS: Entry = Entry {
@@ -363,6 +379,11 @@ const SURPLUS: Entry = Entry {
     balance: Some(BalanceApi {
         url: "https://api.surplusintelligence.ai/v1/payments/balance",
         form: BalanceForm::MicroUsdString,
+    }),
+    catalogue: Some(Catalogue {
+        url: "https://api.surplusintelligence.ai/v1/models",
+        keyed: false,
+        shape: Shape::UsdPerToken,
     }),
 };
 
@@ -392,6 +413,11 @@ const OPENSCALE: Entry = Entry {
     remove: ROUTING_KEYS,
     capacity_max: CAPACITY_CEILING,
     balance: None,
+    catalogue: Some(Catalogue {
+        url: "https://api.openscale.so/v1/models",
+        keyed: false,
+        shape: Shape::OpenScale,
+    }),
 };
 
 const ENGY: Entry = Entry {
@@ -419,6 +445,11 @@ const ENGY: Entry = Entry {
     remove: ROUTING_KEYS,
     capacity_max: CAPACITY_CEILING,
     balance: None,
+    catalogue: Some(Catalogue {
+        url: "https://api.engy.ai/v1/models",
+        keyed: false,
+        shape: Shape::UsdPerToken,
+    }),
 };
 
 const RED_PILL: Entry = Entry {
@@ -439,6 +470,7 @@ const RED_PILL: Entry = Entry {
     remove: ROUTING_KEYS,
     capacity_max: CAPACITY_CEILING,
     balance: None,
+    catalogue: None,
 };
 
 /// The dev image's fake provider. Its URL is a placeholder: the dev proxy reads `SN46_FAKE_URL`
@@ -463,6 +495,7 @@ const FAKE: Entry = Entry {
         url: "http://fake.invalid/v1/payments/balance",
         form: BalanceForm::MicroUsdString,
     }),
+    catalogue: None,
 };
 
 /// The release-one allowlist (ADR 0022; Cheaper Inference and RedPill added 1 Dec), in the order
@@ -553,6 +586,11 @@ impl Entry {
                     && host(b.url) == host(self.url)
             }),
             "a balance endpoint on the chat host, so the egress allows nothing new"
+        );
+        debug_assert!(
+            self.catalogue
+                .is_none_or(|c| c.url.starts_with("https://") && c.url.ends_with("/models")),
+            "a catalogue is an https model list"
         );
     }
 }
