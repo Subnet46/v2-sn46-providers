@@ -13,7 +13,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 sn46-providers = { path = ".." }
-sn46-types = { git = "ssh://git@github.com/Subnet46/v2-sn46-shared.git", rev = "8f6e195d51561e5f33b5486fcdf0bce970874dc6" }
+sn46-types = { git = "ssh://git@github.com/Subnet46/v2-sn46-shared.git", rev = "664f20cfa018a9ed789c724ac082e7c58f157f29" }
 
 # Fuzzing is where debug_assert! earns its keep: optimised code, assertions and overflow checks on.
 [profile.release]
