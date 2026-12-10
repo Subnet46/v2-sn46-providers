@@ -1,0 +1,216 @@
+{
+ "object": "list",
+ "pricing_version": "sha256:04be658a46146abe9e9b36d694c22387be9c290273b08b4d5b1f53936a8bff5b",
+ "pricing_checked_at": "2026-12-10T19:52:29.928Z",
+ "pricing_updated_at": "2026-12-10T19:52:29.928Z",
+ "data": [
+  {
+   "id": "deepseek-v4.1-flash-1017",
+   "context_length": 1048576,
+   "max_output_tokens": 393216,
+   "object": "model",
+   "owned_by": "DeepSeek",
+   "provider": "DeepSeek",
+   "type": "text",
+   "endpoint": "/v1/chat/completions",
+   "supported_endpoints": [
+    "/v1/chat/completions",
+    "/v1/responses",
+    "/v1/messages"
+   ],
+   "capabilities": {
+    "vision": true,
+    "video": false,
+    "reasoning": true,
+    "streaming": true,
+    "image_generation": false,
+    "image_edit": false
+   },
+   "features": [
+    "image-input",
+    "file-input",
+    "reasoning",
+    "tool-use",
+    "structured-output",
+    "implicit-caching",
+    "context-128k",
+    "context-1m"
+   ],
+   "is_free": false,
+   "available_until": null,
+   "pricing": {
+    "currency": "USD",
+    "input_per_million": "0.072000",
+    "cache_read_input_per_million": "0.001440000000000000000000",
+    "cache_write_input_per_million": "0.072000000000000000000000",
+    "output_per_million": "0.288000",
+    "image_output_per_million": null,
+    "media_input_unit_price": null,
+    "media_unit_price": null,
+    "media_unit": null,
+    "resolution_prices": {},
+    "reference_resolution_prices": {},
+    "image_pricing_unit": "token",
+    "discount_percent": "52.00",
+    "input_token_price_threshold": null,
+    "above_threshold": null,
+    "source": "catalog",
+    "list_input_per_million": "0.150000",
+    "list_output_per_million": "0.600000",
+    "zero_data_retention": false,
+    "zero_data_retention_route": "discounted",
+    "default_scope": {
+     "zdr": false,
+     "model": "deepseek-v4.1-flash-1017",
+     "region": null,
+     "protocol": "chat_completions",
+     "serviceTier": "standard",
+     "pricingVariant": "default"
+    }
+   },
+   "quantizations": [
+    "unknown",
+    "fp8"
+   ],
+   "supported_parameters": {
+    "/v1/chat/completions": [
+     "max_tokens",
+     "temperature",
+     "stop",
+     "tools",
+     "tool_choice",
+     "reasoning",
+     "include_reasoning",
+     "response_format",
+     "structured_outputs"
+    ],
+    "/v1/responses": [
+     "max_tokens",
+     "temperature",
+     "stop",
+     "tools",
+     "tool_choice",
+     "reasoning",
+     "include_reasoning",
+     "response_format",
+     "structured_outputs"
+    ],
+    "/v1/messages": [
+     "max_tokens",
+     "temperature",
+     "stop",
+     "tools",
+     "tool_choice",
+     "reasoning",
+     "include_reasoning",
+     "response_format",
+     "structured_outputs"
+    ]
+   }
+  },
+  {
+   "id": "kimi-k3.1-pro",
+   "context_length": 1048576,
+   "max_output_tokens": 1048576,
+   "object": "model",
+   "owned_by": "Moonshot AI",
+   "provider": "Moonshot AI",
+   "type": "text",
+   "endpoint": "/v1/chat/completions",
+   "supported_endpoints": [
+    "/v1/chat/completions",
+    "/v1/responses",
+    "/v1/messages"
+   ],
+   "capabilities": {
+    "vision": true,
+    "video": true,
+    "reasoning": true,
+    "streaming": true,
+    "image_generation": false,
+    "image_edit": false
+   },
+   "features": [
+    "image-input",
+    "video-input",
+    "reasoning",
+    "tool-use",
+    "structured-output",
+    "implicit-caching",
+    "context-128k",
+    "context-1m"
+   ],
+   "is_free": false,
+   "available_until": null,
+   "pricing": {
+    "currency": "USD",
+    "input_per_million": "1.300000",
+    "cache_read_input_per_million": "0.130000000000000000000000",
+    "cache_write_input_per_million": "1.300000000000000000000000",
+    "output_per_million": "6.500000",
+    "image_output_per_million": null,
+    "media_input_unit_price": null,
+    "media_unit_price": null,
+    "media_unit": null,
+    "resolution_prices": {},
+    "reference_resolution_prices": {},
+    "image_pricing_unit": "token",
+    "discount_percent": "35.00",
+    "input_token_price_threshold": null,
+    "above_threshold": null,
+    "source": "catalog",
+    "list_input_per_million": "2.000000",
+    "list_output_per_million": "10.000000",
+    "zero_data_retention": false,
+    "zero_data_retention_route": "discounted",
+    "default_scope": {
+     "zdr": false,
+     "model": "kimi-k3.1-pro",
+     "region": null,
+     "protocol": "chat_completions",
+     "serviceTier": "standard",
+     "pricingVariant": "default"
+    }
+   },
+   "quantizations": [
+    "unknown",
+    "fp4"
+   ],
+   "supported_parameters": {
+    "/v1/chat/completions": [
+     "max_tokens",
+     "temperature",
+     "stop",
+     "tools",
+     "tool_choice",
+     "reasoning",
+     "include_reasoning",
+     "response_format",
+     "structured_outputs"
+    ],
+    "/v1/responses": [
+     "max_tokens",
+     "temperature",
+     "stop",
+     "tools",
+     "tool_choice",
+     "reasoning",
+     "include_reasoning",
+     "response_format",
+     "structured_outputs"
+    ],
+    "/v1/messages": [
+     "max_tokens",
+     "temperature",
+     "stop",
+     "tools",
+     "tool_choice",
+     "reasoning",
+     "include_reasoning",
+     "response_format",
+     "structured_outputs"
+    ]
+   }
+  }
+ ]
+}

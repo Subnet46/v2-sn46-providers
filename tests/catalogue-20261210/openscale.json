@@ -1,0 +1,337 @@
+{
+ "object": "list",
+ "data": [
+  {
+   "schema_version": "2.4",
+   "id": "deepseek/deepseek-v4.1-flash",
+   "name": "DeepSeek: DeepSeek V4.1 Flash",
+   "hugging_face_id": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+   "created": 1792195200,
+   "quantization": null,
+   "tokenizer": "DeepSeek",
+   "input_modalities": [
+    {
+     "type": "text",
+     "supported_inputs": {
+      "max_context_length": {
+       "value": 1048568,
+       "unit": "token"
+      }
+     },
+     "pricing": [
+      {
+       "type": "prompt",
+       "unit": "token",
+       "cost_usd": "0.00000006"
+      },
+      {
+       "type": "cached_prompt",
+       "unit": "token",
+       "cost_usd": "0.000000003"
+      }
+     ],
+     "capacity": [
+      {
+       "type": "prompt",
+       "unit": "token",
+       "per": "minute",
+       "value": 10000000
+      },
+      {
+       "type": "cached_prompt",
+       "unit": "token",
+       "per": "minute",
+       "value": 10000000
+      }
+     ]
+    },
+    {
+     "type": "image"
+    }
+   ],
+   "output_modalities": [
+    {
+     "type": "text",
+     "max_length": {
+      "value": 384000,
+      "unit": "token"
+     },
+     "streaming": true,
+     "pricing": [
+      {
+       "type": "completion",
+       "unit": "token",
+       "cost_usd": "0.00000024"
+      }
+     ],
+     "capacity": [
+      {
+       "type": "completion",
+       "unit": "token",
+       "per": "minute",
+       "value": 10000000
+      }
+     ]
+    }
+   ],
+   "capacity": [
+    {
+     "type": "request",
+     "unit": "request",
+     "per": "minute",
+     "value": 100
+    }
+   ],
+   "is_ready": true
+  },
+  {
+   "schema_version": "2.4",
+   "id": "z-ai/glm-5.3-flash",
+   "name": "Z.ai: GLM 5.3 Flash",
+   "hugging_face_id": "zai-org/GLM-5.3-Flash",
+   "created": 1787875200,
+   "quantization": null,
+   "tokenizer": "GLM",
+   "input_modalities": [
+    {
+     "type": "text",
+     "supported_inputs": {
+      "max_context_length": {
+       "value": 1048576,
+       "unit": "token"
+      }
+     },
+     "pricing": [
+      {
+       "type": "prompt",
+       "unit": "token",
+       "cost_usd": "0.00000012"
+      },
+      {
+       "type": "cached_prompt",
+       "unit": "token",
+       "cost_usd": "0.000000024"
+      }
+     ],
+     "capacity": [
+      {
+       "type": "prompt",
+       "unit": "token",
+       "per": "minute",
+       "value": 10000000
+      },
+      {
+       "type": "cached_prompt",
+       "unit": "token",
+       "per": "minute",
+       "value": 10000000
+      }
+     ]
+    },
+    {
+     "type": "image"
+    }
+   ],
+   "output_modalities": [
+    {
+     "type": "text",
+     "max_length": {
+      "value": 131072,
+      "unit": "token"
+     },
+     "streaming": true,
+     "pricing": [
+      {
+       "type": "completion",
+       "unit": "token",
+       "cost_usd": "0.0000004"
+      }
+     ],
+     "capacity": [
+      {
+       "type": "completion",
+       "unit": "token",
+       "per": "minute",
+       "value": 10000000
+      }
+     ]
+    }
+   ],
+   "capacity": [
+    {
+     "type": "request",
+     "unit": "request",
+     "per": "minute",
+     "value": 100
+    }
+   ],
+   "is_ready": true
+  },
+  {
+   "schema_version": "2.4",
+   "id": "qwen/qwen3.8-27b",
+   "name": "Alibaba: Qwen3.8 27B",
+   "hugging_face_id": "Qwen/Qwen3.8-27B",
+   "created": 1785888000,
+   "quantization": null,
+   "tokenizer": "Qwen3",
+   "input_modalities": [
+    {
+     "type": "text",
+     "supported_inputs": {
+      "max_context_length": {
+       "value": 262144,
+       "unit": "token"
+      }
+     },
+     "pricing": [
+      {
+       "type": "prompt",
+       "unit": "token",
+       "cost_usd": "0.00000004"
+      },
+      {
+       "type": "cached_prompt",
+       "unit": "token",
+       "cost_usd": "0.00000001"
+      }
+     ],
+     "capacity": [
+      {
+       "type": "prompt",
+       "unit": "token",
+       "per": "minute",
+       "value": 10000000
+      },
+      {
+       "type": "cached_prompt",
+       "unit": "token",
+       "per": "minute",
+       "value": 10000000
+      }
+     ]
+    },
+    {
+     "type": "image"
+    }
+   ],
+   "output_modalities": [
+    {
+     "type": "text",
+     "max_length": {
+      "value": 131072,
+      "unit": "token"
+     },
+     "streaming": true,
+     "pricing": [
+      {
+       "type": "completion",
+       "unit": "token",
+       "cost_usd": "0.00000125"
+      }
+     ],
+     "capacity": [
+      {
+       "type": "completion",
+       "unit": "token",
+       "per": "minute",
+       "value": 10000000
+      }
+     ]
+    }
+   ],
+   "capacity": [
+    {
+     "type": "request",
+     "unit": "request",
+     "per": "minute",
+     "value": 100
+    }
+   ],
+   "is_ready": true
+  },
+  {
+   "schema_version": "2.4",
+   "id": "moonshotai/kimi-k3.1-pro",
+   "name": "Moonshot AI: Kimi K3.1 Pro",
+   "hugging_face_id": "moonshotai/Kimi-K3.1-Pro",
+   "created": 1792713600,
+   "quantization": null,
+   "tokenizer": "Kimi",
+   "input_modalities": [
+    {
+     "type": "text",
+     "supported_inputs": {
+      "max_context_length": {
+       "value": 1048576,
+       "unit": "token"
+      }
+     },
+     "pricing": [
+      {
+       "type": "prompt",
+       "unit": "token",
+       "cost_usd": "0.0000003"
+      },
+      {
+       "type": "cached_prompt",
+       "unit": "token",
+       "cost_usd": "0.0000002"
+      }
+     ],
+     "capacity": [
+      {
+       "type": "prompt",
+       "unit": "token",
+       "per": "minute",
+       "value": 10000000
+      },
+      {
+       "type": "cached_prompt",
+       "unit": "token",
+       "per": "minute",
+       "value": 10000000
+      }
+     ]
+    },
+    {
+     "type": "image"
+    }
+   ],
+   "output_modalities": [
+    {
+     "type": "text",
+     "max_length": {
+      "value": 262144,
+      "unit": "token"
+     },
+     "streaming": true,
+     "pricing": [
+      {
+       "type": "completion",
+       "unit": "token",
+       "cost_usd": "0.000009"
+      }
+     ],
+     "capacity": [
+      {
+       "type": "completion",
+       "unit": "token",
+       "per": "minute",
+       "value": 10000000
+      }
+     ]
+    }
+   ],
+   "capacity": [
+    {
+     "type": "request",
+     "unit": "request",
+     "per": "minute",
+     "value": 100
+    }
+   ],
+   "is_ready": true
+  }
+ ]
+}

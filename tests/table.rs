@@ -392,3 +392,62 @@ fn each_models_thinking_form_counts_the_prompt_as_most_rows_do() {
         }
     }
 }
+
+/// The catalogues of 10 Dec, cut to the ids the table asks for (and Surplus's other DeepSeek id,
+/// listed at another price): `campaigns/uid99-emission-20261210/models/`.
+fn catalogue(provider: Provider) -> Option<&'static str> {
+    match provider {
+        Provider::DeepInfra => Some(include_str!("catalogue-20261210/deepinfra.json")),
+        Provider::CheaperInference => {
+            Some(include_str!("catalogue-20261210/cheaperinference.json"))
+        }
+        Provider::Surplus => Some(include_str!("catalogue-20261210/surplus.json")),
+        Provider::OpenScale => Some(include_str!("catalogue-20261210/openscale.json")),
+        Provider::Engy => Some(include_str!("catalogue-20261210/engy.json")),
+        _ => None,
+    }
+}
+
+#[test]
+fn every_catalogued_row_reads_a_price_and_deepseek_reads_the_prices_of_10_dec() {
+    use sn46_providers::price::{PriceError, cost_row};
+    use sn46_types::units::PerToken;
+    for e in whitelisted() {
+        let Some(body) = catalogue(e.provider) else {
+            assert!(e.catalogue.is_none(), "{:?} has a catalogue and no test copy", e.provider);
+            continue;
+        };
+        assert!(e.catalogue.is_some());
+        for m in e.models {
+            let row = cost_row(e.provider, m.model, body.as_bytes()).unwrap().row;
+            assert!(row.cached <= row.prompt, "{:?} {:?}", e.provider, m.model);
+        }
+    }
+    // 10 Dec, dollars per million (input / cached / output), as in the price-check issue.
+    let ds =
+        |p| cost_row(p, Model::DeepSeekV41Flash, catalogue(p).unwrap().as_bytes()).unwrap().row;
+    let units = |prompt, cached, completion| PerToken { prompt, cached, completion };
+    assert_eq!(ds(Provider::Surplus), units(1749, 51, 7350));
+    assert_eq!(ds(Provider::CheaperInference), units(720, 15, 2880));
+    assert_eq!(ds(Provider::DeepInfra), units(2000, 60, 6000), "list price, no discount");
+    assert_eq!(ds(Provider::Engy), units(600, 60, 2400));
+    assert_eq!(ds(Provider::OpenScale), units(600, 30, 2400));
+    // Cache writes billed on their own: Cheaper Inference and Surplus, at the input price.
+    let write = |p| {
+        cost_row(p, Model::DeepSeekV41Flash, catalogue(p).unwrap().as_bytes()).unwrap().cache_write
+    };
+    assert_eq!(write(Provider::CheaperInference), Some(720));
+    assert_eq!(write(Provider::Surplus), Some(1749));
+    assert_eq!(write(Provider::DeepInfra), None);
+    let body = catalogue(Provider::Engy).unwrap().as_bytes();
+    assert_eq!(
+        cost_row(Provider::RedPill, Model::DeepSeekV41Flash, body),
+        Err(PriceError::NoCatalogue)
+    );
+    assert_eq!(
+        cost_row(Provider::CheaperInference, Model::Qwen38_27b, body),
+        Err(PriceError::NotServed)
+    );
+    let other = catalogue(Provider::DeepInfra).unwrap().as_bytes();
+    assert_eq!(cost_row(Provider::Engy, Model::DeepSeekV41Flash, other), Err(PriceError::Missing));
+}

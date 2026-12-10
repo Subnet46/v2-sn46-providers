@@ -14,12 +14,14 @@ dev = ["sn46-types/dev"]
 
 [dependencies]
 # The rewrite and cleaner settings each entry is built into (limit key, remove keys, allow lists).
-sn46-wire = { git = "ssh://git@github.com/Subnet46/v2-sn46-wire.git", rev = "2541c12bc3f5373463e3d2f58b757d6014fc7ed6" }
-sn46-types = { git = "ssh://git@github.com/Subnet46/v2-sn46-shared.git", rev = "8f6e195d51561e5f33b5486fcdf0bce970874dc6" }
+sn46-wire = { git = "ssh://git@github.com/Subnet46/v2-sn46-wire.git", rev = "ebc8140ef1d08ffab6fbbd5865e48dfdb51b4de9" }
+sn46-types = { git = "ssh://git@github.com/Subnet46/v2-sn46-shared.git", rev = "664f20cfa018a9ed789c724ac082e7c58f157f29" }
 
 # Reads balance answers (ADR 0027); also the provider-check record in the tests. `raw_value`: a
 # USD number is read from its text as sent, never through an f64 (STYLE.md: money is exact).
 serde_json = { version = "1", features = ["raw_value"] }
+# The catalogue entries' shapes (`price`), read field by field into borrowed text.
+serde = { version = "1", features = ["derive"] }
 # The balance answer's error type, as every library's (STYLE.md).
 thiserror = "2"
 
