@@ -15,8 +15,10 @@ use sn46_wire::rewrite::{Rewrite, RewriteConfig};
 /// here so the test reads the same bytes in every checkout; the newest first. 30 Nov:
 /// `campaigns/providers-20261130/`; 1 Dec (DeepInfra, Cheaper Inference, Surplus):
 /// `campaigns/v2-phala-20261201/provider-check-2/`; 1 Dec (RedPill):
-/// `campaigns/v2-phala-20261201/provider-check-redpill/`.
-const RECORDS: [&str; 3] = [
+/// `campaigns/v2-phala-20261201/provider-check-redpill/`; 15 Dec (OpenScale asked by dated id):
+/// `campaigns/openscale-pin-20261215/overlap/`.
+const RECORDS: [&str; 4] = [
+    include_str!("provider-check-20261215-openscale.jsonl"),
     include_str!("provider-check-20261201-redpill.jsonl"),
     include_str!("provider-check-20261201.jsonl"),
     include_str!("provider-check-20261130.jsonl"),
@@ -240,9 +242,17 @@ fn balance_answers_read_in_micro_usd_with_their_account() {
 /// The 4 Dec probe of the three new models (`campaigns/multimodel-20261204/probe/`, no secrets):
 /// every row, then GLM again with thinking on (it always reasons at four providers), then which
 /// delta key carried the reasoning text. The newest record of a row wins.
-const PROBES: [&str; 2] =
-    [include_str!("probe-20261204-glm-on.jsonl"), include_str!("probe-20261204.jsonl")];
-const FIELDS: &str = include_str!("probe-20261204-fields.jsonl");
+/// 15 Dec: OpenScale GLM asked by dated id (`campaigns/openscale-pin-20261215/probe/`).
+const PROBES: [&str; 3] = [
+    include_str!("probe-20261215-openscale-glm.jsonl"),
+    include_str!("probe-20261204-glm-on.jsonl"),
+    include_str!("probe-20261204.jsonl"),
+];
+/// Which delta key carried the reasoning: OpenScale GLM by dated id on 15 Dec first.
+const FIELDS: [&str; 2] = [
+    include_str!("probe-20261215-openscale-glm-fields.jsonl"),
+    include_str!("probe-20261204-fields.jsonl"),
+];
 
 fn probe(provider: &str, family: &str) -> Option<serde_json::Value> {
     PROBES
@@ -325,7 +335,7 @@ fn every_new_model_row_agrees_with_the_probe() {
 #[test]
 fn every_thinking_row_streams_reasoning_as_reasoning_content() {
     let fields: Vec<serde_json::Value> =
-        FIELDS.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        FIELDS.iter().flat_map(|f| f.lines()).map(|l| serde_json::from_str(l).unwrap()).collect();
     for entry in whitelisted() {
         for row in entry.models {
             let Some(family) = family(row.model) else { continue };
@@ -402,7 +412,10 @@ fn catalogue(provider: Provider) -> Option<&'static str> {
             Some(include_str!("catalogue-20261210/cheaperinference.json"))
         }
         Provider::Surplus => Some(include_str!("catalogue-20261210/surplus.json")),
-        Provider::OpenScale => Some(include_str!("catalogue-20261210/openscale.json")),
+        // 15 Dec, after the table moved to dated ids
+        // (`campaigns/openscale-pin-20261215/catalogue/`): both DeepSeek ids are listed,
+        // the undated one as checkpoint 1214.
+        Provider::OpenScale => Some(include_str!("catalogue-20261215/openscale.json")),
         Provider::Engy => Some(include_str!("catalogue-20261210/engy.json")),
         _ => None,
     }
@@ -450,4 +463,43 @@ fn every_catalogued_row_reads_a_price_and_deepseek_reads_the_prices_of_10_dec() 
     );
     let other = catalogue(Provider::DeepInfra).unwrap().as_bytes();
     assert_eq!(cost_row(Provider::Engy, Model::DeepSeekV41Flash, other), Err(PriceError::Missing));
+}
+
+#[test]
+fn openscale_is_asked_by_dated_id() {
+    // Since 15 Dec 2026 OpenScale's undated DeepSeek id is checkpoint 1214; its answers name the
+    // undated id whatever was asked.
+    let Listing::Whitelisted(e) = listing(Provider::OpenScale) else { panic!("whitelisted") };
+    let ds = e.model(Model::DeepSeekV41Flash).unwrap();
+    assert_eq!(ds.upstream_model, "deepseek/deepseek-v4.1-flash-1017");
+    assert_eq!(ds.returned_model, "deepseek/deepseek-v4.1-flash");
+    let glm = e.model(Model::Glm53Flash).unwrap();
+    assert_eq!(
+        (glm.upstream_model, glm.returned_model),
+        ("z-ai/glm-5.3-flash-0828", "z-ai/glm-5.3-flash-0828")
+    );
+}
+
+#[test]
+fn openscale_deepseek_is_priced_by_its_dated_id() {
+    use sn46_providers::price::cost_row;
+    use sn46_types::units::PerToken;
+    // Both DeepSeek ids are listed at one price on 15 Dec: price the undated one tenfold, and the
+    // row must not move.
+    let mut doc: serde_json::Value =
+        serde_json::from_str(include_str!("catalogue-20261215/openscale.json")).unwrap();
+    let undated = doc["data"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|m| m["id"] == "deepseek/deepseek-v4.1-flash")
+        .unwrap();
+    for price in undated["input_modalities"][0]["pricing"].as_array_mut().unwrap() {
+        if price["type"] == "prompt" {
+            price["cost_usd"] = "0.0000006".into();
+        }
+    }
+    let body = serde_json::to_vec(&doc).unwrap();
+    let row = cost_row(Provider::OpenScale, Model::DeepSeekV41Flash, &body).unwrap().row;
+    assert_eq!(row, PerToken { prompt: 600, cached: 30, completion: 2400 });
 }

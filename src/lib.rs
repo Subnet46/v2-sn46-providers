@@ -51,8 +51,8 @@ pub struct ModelEntry {
     pub model: Model,
     /// The model id the provider is asked for.
     pub upstream_model: &'static str,
-    /// The model id its answers name (OpenScale is asked without the date suffix and answers
-    /// with it). The tap compares every answer's model with it.
+    /// The model id its answers name (OpenScale is asked for dated DeepSeek and answers with the
+    /// undated id). The tap compares every answer's model with it.
     pub returned_model: &'static str,
     /// Output tokens it gives for an output limit of 1; above 1, the proxy cuts the stream at the
     /// customer's limit (ADR 0005: Surplus raises anything under 16 to 16).
@@ -392,13 +392,10 @@ const OPENSCALE: Entry = Entry {
     url: "https://api.openscale.so/v1/chat/completions",
     auth: Auth::Bearer,
     models: &[
-        served(
-            Model::DeepSeekV41Flash,
-            "deepseek/deepseek-v4.1-flash",
-            "deepseek/deepseek-v4.1-flash-1017",
-            1,
-        ),
-        served(Model::Glm53Flash, "z-ai/glm-5.3-flash", "z-ai/glm-5.3-flash-0828", 1),
+        // Asked by dated id: since 15 Dec 2026 the undated ids name newer checkpoints. Answers
+        // name the undated DeepSeek id whatever the id asked.
+        served(Model::DeepSeekV41Flash, DS_SLASH, "deepseek/deepseek-v4.1-flash", 1),
+        served(Model::Glm53Flash, "z-ai/glm-5.3-flash-0828", "z-ai/glm-5.3-flash-0828", 1),
         ModelEntry {
             lacks: Lacks { functions: true, ..Lacks::NONE },
             ..served(Model::KimiK31Pro, "moonshotai/kimi-k3.1-pro", "moonshotai/kimi-k3.1-pro", 1)
